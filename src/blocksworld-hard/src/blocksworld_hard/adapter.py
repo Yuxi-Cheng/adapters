@@ -57,9 +57,15 @@ class BlocksworldHardAdapter:
             self.generate(source)
 
     def generate(self, source):
-        data = source / "llm_planning_analysis/instances/blocksworld_hard"
-        domain = (data / "generated_domain.pddl").read_text()
-        solutions = json.loads((data / "info.json").read_text())
+        def pinned_file(filename):
+            path = f"llm_planning_analysis/instances/blocksworld_hard/{filename}"
+            return subprocess.check_output(
+                ["git", "-C", str(source), "show", f"{UPSTREAM_REVISION}:{path}"],
+                encoding="utf-8",
+            )
+
+        domain = pinned_file("generated_domain.pddl")
+        solutions = json.loads(pinned_file("info.json"))
         ids = [f"blocksworld-hard-{i:03d}" for i in range(1, 111)]
         if self.split == "parity":
             ids = ids[::10]
@@ -83,7 +89,7 @@ class BlocksworldHardAdapter:
                 shutil.rmtree(target)
             shutil.copytree(TEMPLATE, target)
             filename = f"instance-{int(task_id.rsplit('-', 1)[1])}.pddl"
-            problem = (data / "generated" / filename).read_text()
+            problem = pinned_file(f"generated/{filename}")
             # Same formatting as per_instance_output_pddl in the upstream harness.
             query_problem = "(define" + problem.split("(define")[1][:-1].strip() + "\n)"
             prompt = PROMPT + "[DOMAIN]\n" + domain.strip() + "\n\n"
