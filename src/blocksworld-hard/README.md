@@ -1,6 +1,5 @@
 # Blocksworld Hard → Harbor
 
-> Working documentation draft. The contributor must author the final README before review.
 
 ## Overview
 
@@ -68,25 +67,42 @@ Use `--source-dir /path/to/upstream` to avoid a download, `--limit 5` for a smok
 
 ## Comparison with Original Benchmark (Parity)
 
-[Original-side preparation and scoring](https://github.com/Chenghao-Zhang/LLMs-Planning/tree/0fd239f3dfb731ab5d3243eadb95a9863775ba56/harbor_parity) are published with reproduction commands. They read the upstream PDDL inputs and use VAL directly, without importing the adapter. An isolated Codex runner is included and has passed offline orchestration controls. Its HTTP Responses connection has been exercised: one paired exploratory task saved a plan and passed VAL on both sides. This sample does not establish parity or broad output reliability.
+Codex CLI 0.118.0 ran all 110 tasks three times per side with `gpt-6-luna`, low reasoning effort, web search disabled, and a 1,800-second timeout. The original and Harbor runs used identical task prompts and a shared agent image with one CPU and 2 GiB of memory.
 
-Formal parity has not run. `parity_experiment.json` is intentionally empty; this is not a completed parity claim.
+[Original-side runner and reproduction instructions](https://github.com/Chenghao-Zhang/LLMs-Planning/tree/c73e513ed0a605567216832c12857d4d8b762aa4/harbor_parity).
 
-Adapter PR: https://github.com/harbor-index/adapters/pull/54. Generated dataset draft: https://github.com/harbor-framework/harbor-datasets/pull/316. Dataset publication and parity upload remain pending.
-
-Prepare the original-side cohort without model calls:
+Prepare the independent original cohort and build the shared image from the linked runner revision:
 
 ```bash
 git clone https://github.com/Chenghao-Zhang/LLMs-Planning.git planbench-parity
 cd planbench-parity
-git checkout 0fd239f3dfb731ab5d3243eadb95a9863775ba56
-python harbor_parity/prepare.py --split parity --output-dir inputs
+git checkout c73e513ed0a605567216832c12857d4d8b762aa4
+python harbor_parity/prepare.py --split full --output-dir inputs
+docker build --build-arg CODEX_VERSION=0.118.0 \
+  -t planning-parity-codex:0.118.0-matched harbor_parity
+python harbor_parity/run_codex.py --inputs inputs/inputs.json \
+  --output-dir original-run-1 --image planning-parity-codex:0.118.0-matched \
+  --codex-version 0.118.0 --model gpt-6-luna --reasoning-effort low \
+  --web-search disabled --answer-file plan.txt --timeout 1800
 ```
 
-Use the fork's `harbor_parity/README.md` for container build, runner arguments, and VAL scoring commands. Supply the agreed settings explicitly before executing model runs.
-The proposed comparison uses the same pinned CLI agent, exact provider model ID, prompt, limits, and container environment on both sides, with upstream grading on the original side. Proposed configuration for team review: `codex@0.118.0`, `gpt-6-luna`, three runs per side, the same reasoning effort and inference settings, and a 1,800-second task timeout. This follows the matched CLI-agent approach used in the approved CanItEdit adapter. The contributor supplies API access. Formal experiment settings await team confirmation; the one-task pilot used low reasoning effort and disabled web search.
+Set API credentials in the process environment and use a fresh output directory for each round. The archived driver records provider rate-limit attempts separately and retries them. A completed trial with a missing or invalid plan scores zero.
 
-The proposed subset has 11 tasks. Run paired sanity checks first, then one full paired subset run, then scale symmetrically to three runs per side. Record raw scores and mean ± sample SEM, preserving all attempts. The original-side runner is published above; final agreed reproduction commands and model results remain required before submission as ready for review.
+### Full-cohort results
+
+All 110 tasks were evaluated three times per side. Original run scores were 63/110, 68/110, and 74/110 (57.27%, 61.82%, 67.27%); Harbor scores were 71/110, 67/110, and 61/110 (64.55%, 60.91%, 55.45%).
+
+| Agent | Model | Metric | Runs | Dataset Size | Original (mean ± SEM) | Harbor (mean ± SEM) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Codex CLI 0.118.0 | gpt-6-luna (low) | Accuracy | 3 per side | 110 of 110 | 62.12% ± 2.89 pp | 60.30% ± 2.64 pp |
+
+Harbor's mean is 1.82 percentage points lower. The run ranges overlap (original 57.27–67.27%; Harbor 55.45–64.55%), meeting the documented parity range criterion. All 660 attempts completed without execution exceptions. Original trials saved 320/330 plan files; Harbor saved 316/330. Normal completions with missing files score zero and were not retried.
+
+Independent upstream regrading agreed with all 330 Harbor scores. All 330 paired initial sessions matched in configuration and prompts apart from execution dates in 108 pairs. Per-task results retain disagreement between sides: eight tasks failed all Harbor runs while passing at least one original run, and nine showed the reverse. Aggregate range overlap does not imply identical answers or outcomes on each task.
+
+The original runs used runner revision `b8ac2215a523951564ea3d6c244fb7f5c3d89883`. The reproduction command above includes the subsequent upstream plan extraction fix. Across 636 saved plans the fix changed 23 validator inputs and zero verdicts. The other 24 trials had no saved plan.
+
+[Run evidence and regrading report](https://huggingface.co/datasets/Yuxi-Cheng/blocksworld-hard-parity-evidence/tree/022087f81aab48a1b3bf1ab001b009dbb6d610e3/adapters/blocksworld-hard) · [Adapter PR](https://github.com/harbor-index/adapters/pull/68) · [Dataset PR](https://github.com/harbor-framework/harbor-datasets/pull/316)
 
 ## Notes & Caveats
 
@@ -94,7 +110,7 @@ The proposed subset has 11 tasks. Run paired sanity checks first, then one full 
 - The added instruction is `Save your answer to /app/plan.txt.` Apply it identically on the original side during parity.
 - This adapter exposes the initial zero-shot PDDL planning task to a terminal agent. It does not reproduce the upstream multi-round LLM-Modulo feedback loop. Parity must compare the same terminal agent on both sides, not claim equality with historical model-call or backprompting results.
 - Reference solutions and all grading dependencies are unavailable during ordinary agent execution.
-- Harbor oracle: 110/110 tasks pass with zero exceptions. No-op controls: 3/3 return zero. Five additional VAL positive/negative controls pass. Independent original-side preparation matches all 110 prompts, domains, and problems exactly; its VAL scorer passes all 110 reference plans and rejects all 110 missing answers. Raw job summaries and the input audit are under `validation/`. Parity and dataset publication remain pending.
+- Harbor oracle: 110/110 tasks pass with zero exceptions. No-op controls: 3/3 return zero. Five additional VAL positive/negative controls pass. Independent original-side preparation matches all 110 prompts, domains, and problems exactly; its VAL scorer passes all 110 reference plans and rejects all 110 missing answers. Raw job summaries and the input audit are under `validation/`.
 
 ## Installation / Prerequisites
 
@@ -126,4 +142,4 @@ note={}
 ## Authors & Contributions
 
 Original benchmark authors are credited in each generated `task.toml`.
-Harbor adaptation: Chenghao Zhang.
+Initial Harbor adaptation: Chenghao Zhang. Continued adaptation and validation: Yuxi Cheng.
