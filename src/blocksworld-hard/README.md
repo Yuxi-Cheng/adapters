@@ -90,6 +90,28 @@ python harbor_parity/run_codex.py --inputs inputs/inputs.json \
 
 Set API credentials in the process environment and use a fresh output directory for each round. The archived driver records provider rate-limit attempts separately and retries them. A completed trial with a missing or invalid plan scores zero.
 
+### Reproducing both sides
+
+The formal jobs used Harbor 0.27.0. For the updated original-side scorer, check out `d9a916e93582bef25b3500b744f07cf2a812c074` in the runner checkout above. Build the pinned VAL executable and score the saved answers from round 1:
+
+```bash
+make -C planner_tools/VAL clean
+make -C planner_tools/VAL -j2 validate CXXFLAGS="-O2 -std=c++11 -Iinclude -Isrc/Parser"
+python harbor_parity/score.py --inputs inputs/inputs.json --answers-dir original-run-1 \
+  --validate "$PWD/planner_tools/VAL/validate" --output original-run-1-scores.json
+```
+
+For Harbor, make an experiment copy of the 110 generated tasks and set `docker_image = "planning-parity-codex:0.118.0-matched"` under each task's `[environment]` section. Set `PARITY_TASKS` to that directory and `CODEX_CONFIG` to the absolute path to a native Codex configuration for the same Responses endpoint, with `supports_websockets = false`. Supply the provider credentials through the environment. Run each round in a separate job:
+
+```bash
+for round in 1 2 3; do
+  harbor run -p "$PARITY_TASKS" -a codex -m openai/gpt-6-luna \
+    --ak version=0.118.0 --ak config="$CODEX_CONFIG" \
+    --ak reasoning_effort=low --ak web_search=disabled \
+    --job-name "blocksworld-hard-parity-$round"
+done
+```
+
 ### Full-cohort results
 
 All 110 tasks were evaluated three times per side. Original run scores were 63/110, 68/110, and 74/110 (57.27%, 61.82%, 67.27%); Harbor scores were 71/110, 67/110, and 61/110 (64.55%, 60.91%, 55.45%).
