@@ -28,9 +28,11 @@
           "None"
         ],
         "parity_matching_agents": [
-          "codex@0.118.0"
+          "codex@0.118.0+gpt-6-luna"
         ],
-        "parity_unmatching_agents": [],
+        "parity_unmatching_agents": [
+          "None"
+        ],
         "parity_costs": null,
         "notes": "All 110 tasks, three runs per side using gpt-6-luna with low reasoning effort. All 660 trials scored. The 24 missing plan files scored zero. Regrading with upstream action-line extraction changed zero verdicts. Run evidence: https://huggingface.co/datasets/Yuxi-Cheng/blocksworld-hard-parity-evidence/tree/022087f81aab48a1b3bf1ab001b009dbb6d610e3/adapters/blocksworld-hard"
       }
