@@ -17,7 +17,7 @@ The prompt is reconstructed from `per_instance_output_pddl` in `llm_planning_ana
 - Required CLI flags: `--output-dir`, `--limit`, `--overwrite`, and `--task-ids`.
 - `--source-dir` accepts a local checkout at the pinned revision; otherwise the adapter checks out that revision in a temporary directory.
 - `--split parity` selects every tenth source instance (11 tasks), preserving upstream order.
-- Agent images contain no hidden labels or solutions. Harbor collects only `/app/plan.txt` for the independent verifier.
+- Agent images contain no hidden labels or solutions. The formal runs allowed outbound network access. The upstream repository publishes reference plans for all 110 tasks in `info.json`. Harbor collects only `/app/plan.txt` for the independent verifier.
 - Oracle scripts copy the generated reference answer into the same output file agents use.
 
 ## Generated Task Structure
@@ -64,6 +64,8 @@ uv run blocksworld-hard --split parity --output-dir ../../datasets/blocksworld-h
 ```
 
 Use `--source-dir /path/to/upstream` to avoid a download, `--limit 5` for a smoke test, and `--task-ids <id> ...` for particular tasks. Existing task directories are only replaced with `--overwrite`.
+
+The provider exposed the model alias `gpt-6-luna`. A dated snapshot identifier was unavailable in the recorded experiment configuration.
 
 ## Comparison with Original Benchmark (Parity)
 
